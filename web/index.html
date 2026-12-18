@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeKeeper 工作报告系统</title>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>TimeKeeper 工作报告</h1>
+    <div id="userbar">
+      <form id="loginForm">
+        <select id="loginSelect" aria-label="员工姓名" autocomplete="username" required></select>
+        <input id="loginPassword" type="password" placeholder="密码" aria-label="登录密码"
+               autocomplete="current-password" required maxlength="128">
+        <button id="loginBtn" type="submit">登录</button>
+      </form>
+      <span id="whoami"></span>
+      <button id="changePasswordBtn" type="button" hidden>修改密码</button>
+      <button id="logoutBtn" type="button" hidden>退出登录</button>
+    </div>
+  </header>
+
+  <div id="loginHint" class="hint">
+    请选择姓名并输入密码登录。
+  </div>
+  <div id="loginMsg" class="msg" role="status"></div>
+
+  <nav id="tabs" style="display:none">
+    <button data-tab="records" class="active">记录列表</button>
+    <button data-tab="daily">每日填报</button>
+    <button data-tab="weekly">每周填报</button>
+    <button data-tab="missing">缺失与提醒</button>
+    <button data-tab="summary">周报汇总</button>
+    <button data-tab="reports">统计报表</button>
+    <button data-tab="admin">管理</button>
+  </nav>
+
+  <main id="main" style="display:none">
+    <form id="passwordForm" class="card" hidden>
+      <h2>修改密码</h2>
+      <div class="form-row">
+        <label for="currentPassword">当前密码</label>
+        <input id="currentPassword" type="password" autocomplete="current-password" required maxlength="128">
+      </div>
+      <div class="form-row">
+        <label for="newPassword">新密码（至少 8 个字符）</label>
+        <input id="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+      </div>
+      <div class="form-row">
+        <label for="confirmPassword">确认新密码</label>
+        <input id="confirmPassword" type="password" autocomplete="new-password" required maxlength="128">
+      </div>
+      <button id="savePasswordBtn" type="submit" class="primary">保存密码</button>
+      <button id="cancelPasswordBtn" type="button">取消</button>
+      <span id="passwordMsg" class="msg" role="status"></span>
+    </form>
+
+    <section id="tab-records" class="tab">
+      <div id="recordEditor" class="card" hidden>
+        <h2>编辑工作记录</h2>
+        <div class="form-row">
+          <label for="workDate">提交日期</label>
+          <select id="workDate"></select>
+        </div>
+        <div class="form-row">
+          <label>工作项目</label>
+          <select id="nodeSelect"></select>
+        </div>
+        <div class="form-row">
+          <label>工作描述</label>
+          <textarea id="desc" rows="3" placeholder="必填，例如：诊断现场中断状态任务重启上位机丢失问题"></textarea>
+          <div id="descPreview" class="desc-preview">提示：换行后每行会自动加 i. / ii. / iii. 编号</div>
+        </div>
+        <div class="form-row">
+          <label>工时（小时）</label>
+          <input type="number" id="hours" min="0" max="24" step="0.5" value="8">
+        </div>
+        <button id="saveRecordBtn" class="primary">保存修改</button>
+        <button id="cancelEditBtn">取消编辑</button>
+        <span id="editMsg" class="msg" role="status"></span>
+      </div>
+      <div class="card">
+        <h2>记录列表</h2>
+        <div class="hint">显示上一周整周至今天的记录，可逐条编辑或删除。</div>
+        <div id="recordsTotal" class="day-total">列表合计：0h</div>
+        <div id="formMsg" class="msg" role="status"></div>
+        <table id="recordTable">
+          <thead><tr><th>项目</th><th>描述</th><th>工时</th><th>操作</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-daily" class="tab" style="display:none">
+      <form id="dailyForm" class="card">
+        <h2>每日填报</h2>
+        <div class="form-row">
+          <label for="dailyDate">提交日期</label>
+          <select id="dailyDate" required></select>
+          <div id="dailyTotal" class="day-total">当日累计：0h</div>
+        </div>
+        <div class="form-row">
+          <label for="dailyProject">工作项目</label>
+          <select id="dailyProject" required></select>
+        </div>
+        <div class="form-row">
+          <label for="dailyDesc">工作描述</label>
+          <textarea id="dailyDesc" rows="3" required></textarea>
+          <div id="dailyPreview" class="desc-preview">提示：换行后每行会自动加 i. / ii. / iii. 编号</div>
+        </div>
+        <div class="form-row">
+          <label for="dailyHours">工时（小时）</label>
+          <input type="number" id="dailyHours" min="0" max="24" step="any" value="8" required>
+        </div>
+        <button id="submitDaily" type="submit" class="primary">添加记录</button>
+        <span id="dailyMsg" class="msg" role="status"></span>
+      </form>
+    </section>
+
+    <section id="tab-weekly" class="tab" style="display:none">
+      <form id="weekForm" class="card">
+        <h2>每周填报</h2>
+        <fieldset id="weekFields">
+          <div class="form-row inline">
+            <label for="fillWeek">填报周</label>
+            <select id="fillWeek"></select>
+          </div>
+          <p class="hint">默认显示周一至周五。需要补录周末时，可在下方添加日期。整行留空会跳过，已有记录可在「记录列表」中编辑。</p>
+          <div id="weekDays"></div>
+        </fieldset>
+        <button id="submitWeek" type="submit" class="primary">提交所选周</button>
+        <span id="weekMsg" class="msg" role="status"></span>
+      </form>
+    </section>
+
+    <!-- 缺失与提醒 -->
+    <section id="tab-missing" class="tab" style="display:none">
+      <div class="card">
+        <h2>周缺失清单</h2>
+        <div class="form-row inline">
+          <label>周起始日</label>
+          <input type="date" id="missingWeek">
+          <button id="refreshMissing">刷新</button>
+          <button id="sendReminders" class="primary">一键分发提醒</button>
+        </div>
+        <div id="missingList"></div>
+      </div>
+    </section>
+
+    <!-- 周报汇总 -->
+    <section id="tab-summary" class="tab" style="display:none">
+      <div class="card">
+        <h2>分支汇总</h2>
+        <div class="form-row inline">
+          <label>项目分支</label>
+          <select id="branchSelect"></select>
+          <label>周起始日</label>
+          <input type="date" id="summaryWeek">
+          <button id="refreshSummary">生成汇总</button>
+          <button id="copySummary">复制文本</button>
+        </div>
+        <pre id="summaryText"></pre>
+      </div>
+    </section>
+
+    <!-- 管理 -->
+    <section id="tab-admin" class="tab" style="display:none">
+      <nav id="adminSubTabs" class="subtabs">
+        <button data-subtab="projects" class="active">工作项目管理</button>
+        <button data-subtab="users">用户管理</button>
+      </nav>
+      <div id="subtab-projects" class="subtab">
+        <div class="card">
+          <h2>工作项目管理</h2>
+          <div class="form-row inline">
+            <label>父节点</label>
+            <select id="parentNode"></select>
+            <input type="text" id="newNodeName" placeholder="新项目名称">
+            <button id="addNodeBtn">新增</button>
+            <button id="renameNodeBtn">重命名</button>
+            <button id="deleteNodeBtn">删除</button>
+          </div>
+          <div id="nodeTree" class="node-tree"></div>
+        </div>
+      </div>
+      <div id="subtab-users" class="subtab" style="display:none">
+        <div class="card">
+          <h2>用户管理</h2>
+          <div class="hint">勾选权限角色（Leader / Manager / Admin），三项都不勾即为普通员工 Staff；可指定直接汇报的 Leader（可为空）。状态可设为在职 / 休假 / 离职：后两者保留历史数据，但不能登录填报，也不进入缺失与提醒；若该员工有下属，保存时会提示并清空其下属的 Leader 字段，需重新指定他人。成本系数范围 0~1，缺省 Staff 0.4 / Leader 0.8 / Manager、Admin 1，可在统计报表中启用折算。</div>
+          <div id="userPasswordStatus" class="msg" role="status"></div>
+          <div id="userList"></div>
+          <dialog id="userPasswordDialog">
+            <form id="userPasswordForm">
+              <h2 id="userPasswordTitle"></h2>
+              <div class="form-row">
+                <label for="userNewPassword">新密码（至少 8 个字符）</label>
+                <input id="userNewPassword" type="password" autocomplete="new-password"
+                       required minlength="8" maxlength="128">
+              </div>
+              <div class="form-row">
+                <label for="userConfirmPassword">确认新密码</label>
+                <input id="userConfirmPassword" type="password" autocomplete="new-password"
+                       required maxlength="128">
+              </div>
+              <button id="saveUserPasswordBtn" type="submit" class="primary">保存密码</button>
+              <button id="cancelUserPasswordBtn" type="button">取消</button>
+              <div id="userPasswordMsg" class="msg" role="status"></div>
+            </form>
+          </dialog>
+        </div>
+      </div>
+    </section>
+
+    <!-- 统计报表 -->
+    <section id="tab-reports" class="tab" style="display:none">
+      <nav id="reportSubTabs" class="subtabs">
+        <button data-subtab="hours" class="active">项目工时统计</button>
+        <button data-subtab="trend">项目周期曲线</button>
+      </nav>
+      <div id="subtab-report-hours" class="subtab">
+        <div class="card">
+          <h2>项目工时统计表</h2>
+          <div class="hint">按项目分支结构汇总：父项目累计 = 自身直接工时 + 全部子项目。时间范围留空表示不限。</div>
+          <div class="form-row inline">
+            <label>项目分支</label>
+            <select id="reportBranch"></select>
+            <label>开始</label><input type="date" id="reportFrom">
+            <label>结束</label><input type="date" id="reportTo">
+            <label class="u-role"><input type="checkbox" id="hoursUseCost">启用成本系数</label>
+            <button id="runReportHours" class="primary">生成统计</button>
+          </div>
+          <div class="form-row inline">
+            <label>展示方式</label>
+            <button id="viewList" class="view-btn active">缩进列表</button>
+            <button id="viewChart" class="view-btn">图示</button>
+          </div>
+          <div id="reportHoursMeta" class="report-meta"></div>
+          <div id="reportHoursList"></div>
+        </div>
+      </div>
+      <div id="subtab-report-trend" class="subtab" style="display:none">
+        <div class="card">
+          <h2>项目周期工时曲线</h2>
+          <div class="hint">选定一个项目，查看其在时间范围内按天/周/月/年聚合的工时变化。时间留空表示不限。</div>
+          <div class="form-row inline">
+            <label>项目</label><select id="trendNode"></select>
+            <label>周期</label>
+            <select id="trendPeriod">
+              <option value="day">天</option><option value="week">周</option>
+              <option value="month">月</option><option value="year">年</option>
+            </select>
+            <label>开始</label><input type="date" id="trendFrom">
+            <label>结束</label><input type="date" id="trendTo">
+            <label class="u-role"><input type="checkbox" id="trendIncludeDesc" checked>含子项目</label>
+            <label class="u-role"><input type="checkbox" id="trendUseCost">启用成本系数</label>
+            <button id="runTrend" class="primary">生成曲线</button>
+          </div>
+          <div id="trendMeta" class="report-meta"></div>
+          <div id="trendChart"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 全局页面内确认框：各 Tab 均可调用，避免原生 confirm 被内嵌预览拦截 -->
+  <div id="confirmBox" class="confirm-box" style="display:none">
+    <span id="confirmText"></span>
+    <button id="confirmYes" class="primary">确认</button>
+    <button id="confirmNo">取消</button>
+  </div>
+</div>
+<script src="static/app.js"></script>
+</body>
+</html>
